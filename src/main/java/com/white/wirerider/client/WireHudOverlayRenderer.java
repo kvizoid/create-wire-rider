@@ -11,14 +11,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-/**
- * Create-styled brass hazard badge that sits beside the crosshair in 1st person
- * and smoothly glides to attach to the wrench in 3rd person.
- */
 public class WireHudOverlayRenderer {
-    // 13x13 Create-style chamfered brass hazard badge
-    // '.' transparent, 'O' dark shadow outline, 'H' bright brass highlight, 'B' brass mid, 'D' brass shade,
-    // 'C' inner core, '!' exclamation mark
     private static final String[] BADGE_SPRITE = {
         "...OOOOOOO...",
         "..OHHHHHBDO..",
@@ -104,8 +97,14 @@ public class WireHudOverlayRenderer {
         boolean energized = WireZiplineClientManager.isEnergized();
         boolean groundWarn = WireZiplineClientManager.hasGroundArcWarning();
         boolean hot = WireZiplineClientManager.getWireTemp() >= WireRiderUtils.getWireBurnTemp();
+        boolean showHazard = energized || hot || groundWarn;
 
-        if (!energized && !hot && !groundWarn) {
+        float cooldownProgress = WireZiplineClientManager.getDashCooldownProgress();
+        float readyFlash = WireZiplineClientManager.getDashReadyFlash();
+        boolean dashing = WireZiplineClientManager.isDashing();
+        boolean showDashBar = cooldownProgress > 0.0f || dashing || readyFlash > 0.0f;
+
+        if (!showHazard && !showDashBar) {
             positionInitialized = false;
             return;
         }
@@ -144,7 +143,6 @@ public class WireHudOverlayRenderer {
         float time = mc.player.tickCount + partialTick;
 
         boolean critical = groundWarn || hot;
-        // High-contrast smooth pulse so danger flashing is immediately readable
         float pulseSpeed = critical ? 0.85f : 0.30f;
         float pulse = 0.5f + 0.5f * Mth.sin(time * pulseSpeed);
 
@@ -156,11 +154,9 @@ public class WireHudOverlayRenderer {
         int coreCol;
         int markCol;
         if (critical) {
-            // Alternate sharply between deep slate-red and vivid glowing crimson/orange
             coreCol = lerpColor(0xFF2B110E, 0xFFE62B1E, pulse);
             markCol = lerpColor(0xFFFFD8A8, 0xFFFFFFFF, pulse);
         } else {
-            // Live wire baseline: dark Create slate with warm pulsing amber-gold alert
             coreCol = lerpColor(0xFF211B16, 0xFF523212, pulse * 0.7f);
             markCol = lerpColor(0xFFFFB830, 0xFFFFF0A8, pulse);
         }
@@ -172,29 +168,63 @@ public class WireHudOverlayRenderer {
         guiGraphics.pose().translate(smoothX + shakeX, smoothY + shakeY, 0.0f);
         guiGraphics.pose().scale(smoothScale, smoothScale, 1.0f);
 
-        // Outer warning glow halo when pulsing critically
-        if (critical && pulse > 0.45f) {
-            int glowAlpha = (int) ((pulse - 0.45f) / 0.55f * 130.0f);
-            int glowCol = (glowAlpha << 24) | 0xFF3B1E;
-            guiGraphics.fill(2, -1, 11, 14, glowCol);
-            guiGraphics.fill(-1, 2, 14, 11, glowCol);
+        if (showHazard) {
+            if (critical && pulse > 0.45f) {
+                int glowAlpha = (int) ((pulse - 0.45f) / 0.55f * 130.0f);
+                int glowCol = (glowAlpha << 24) | 0xFF3B1E;
+                guiGraphics.fill(2, -1, 11, 14, glowCol);
+                guiGraphics.fill(-1, 2, 14, 11, glowCol);
+            }
+
+            for (int row = 0; row < BADGE_SPRITE.length; row++) {
+                String line = BADGE_SPRITE[row];
+                for (int col = 0; col < line.length(); col++) {
+                    char c = line.charAt(col);
+                    if (c == '.') continue;
+                    int color = switch (c) {
+                        case 'O' -> outlineCol;
+                        case 'H' -> brassHi;
+                        case 'B' -> brassMid;
+                        case 'D' -> brassDark;
+                        case 'C' -> coreCol;
+                        case '!' -> markCol;
+                        default -> 0;
+                    };
+                    guiGraphics.fill(col, row, col + 1, row + 1, color);
+                }
+            }
         }
 
-        for (int row = 0; row < BADGE_SPRITE.length; row++) {
-            String line = BADGE_SPRITE[row];
-            for (int col = 0; col < line.length(); col++) {
-                char c = line.charAt(col);
-                if (c == '.') continue;
-                int color = switch (c) {
-                    case 'O' -> outlineCol;
-                    case 'H' -> brassHi;
-                    case 'B' -> brassMid;
-                    case 'D' -> brassDark;
-                    case 'C' -> coreCol;
-                    case '!' -> markCol;
-                    default -> 0;
-                };
-                guiGraphics.fill(col, row, col + 1, row + 1, color);
+        if (showDashBar) {
+            int barX = -1;
+            int barY = showHazard ? 15 : 5;
+            boolean powered = WireZiplineClientManager.hasLinePower();
+            float alphaFactor = (cooldownProgress <= 0.0f && !dashing) ? readyFlash : 1.0f;
+            int barAlpha = Math.round(alphaFactor * 240.0f);
+            int frameCol = (Math.round(alphaFactor * 230.0f) << 24) | 0x181310;
+            int troughCol = (Math.round(alphaFactor * 205.0f) << 24) | 0x211B16;
+            int topBrass = (barAlpha << 24) | 0xC78E3B;
+            int botBrass = (barAlpha << 24) | 0x8A5822;
+
+            guiGraphics.fill(barX, barY, barX + 15, barY + 4, frameCol);
+            guiGraphics.fill(barX + 1, barY, barX + 14, barY + 1, topBrass);
+            guiGraphics.fill(barX + 1, barY + 3, barX + 14, barY + 4, botBrass);
+            guiGraphics.fill(barX + 1, barY + 1, barX + 14, barY + 3, troughCol);
+
+            float fillRatio = (dashing || cooldownProgress <= 0.0f) ? 1.0f : (1.0f - cooldownProgress);
+            int fillWidth = Mth.clamp(Math.round(fillRatio * 13.0f), 0, 13);
+            if (fillWidth > 0) {
+                int baseRgb = powered ? 0x3FA9F5 : 0xC78E3B;
+                int brightRgb = powered ? 0x9EE8FF : 0xFFE38E;
+                int fillColor;
+                if (dashing) {
+                    fillColor = (barAlpha << 24) | (lerpColor(0xFF000000 | baseRgb, 0xFFFFFFFF, pulse) & 0x00FFFFFF);
+                } else if (cooldownProgress <= 0.0f) {
+                    fillColor = (barAlpha << 24) | (lerpColor(0xFF000000 | brightRgb, 0xFFFFFFFF, readyFlash) & 0x00FFFFFF);
+                } else {
+                    fillColor = (barAlpha << 24) | lerpColor(0xFF000000 | baseRgb, 0xFF000000 | brightRgb, fillRatio) & 0x00FFFFFF;
+                }
+                guiGraphics.fill(barX + 1, barY + 1, barX + 1 + fillWidth, barY + 3, fillColor);
             }
         }
 

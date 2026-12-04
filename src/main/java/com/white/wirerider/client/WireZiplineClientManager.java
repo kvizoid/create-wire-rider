@@ -48,7 +48,12 @@ public class WireZiplineClientManager {
     private static int groundedTimer = 0;
     private static int tickCounter = 0;
     private static int remountCooldown = 0;
+    public static final int DASH_COOLDOWN_MAX = 65;
+
     private static int laneSwitchCooldown = 0;
+    private static int dashCooldownTicks = 0;
+    private static int dashBoostTicks = 0;
+    private static int dashReadyFlashTicks = 0;
     private static int thermalBurnTicks = 0;
     private static InWorldNodeConnection lastExitedWire = null;
     private static int lastWireCooldown = 0;
@@ -93,6 +98,22 @@ public class WireZiplineClientManager {
 
     public static float getMountSnapBoost() {
         return mountSnapTicks > 0 ? (mountSnapTicks / 8.0f) : 0.0f;
+    }
+
+    public static boolean isDashing() {
+        return dashBoostTicks > 0;
+    }
+
+    public static float getDashCooldownProgress() {
+        return dashCooldownTicks > 0 ? (dashCooldownTicks / (float) DASH_COOLDOWN_MAX) : 0.0f;
+    }
+
+    public static float getDashReadyFlash() {
+        return dashReadyFlashTicks > 0 ? (dashReadyFlashTicks / 10.0f) : 0.0f;
+    }
+
+    public static boolean hasLinePower() {
+        return currentVoltage > WireRiderUtils.getLiveVoltageThreshold();
     }
 
     public static double getCurrentSpeed() {
@@ -184,6 +205,9 @@ public class WireZiplineClientManager {
         pendingResumeData = null;
         pendingResumePos = null;
         remountCooldown = 0;
+        dashCooldownTicks = 0;
+        dashBoostTicks = 0;
+        dashReadyFlashTicks = 0;
         lastExitedWire = null;
         lastWireCooldown = 0;
         prevCameraRoll = 0.0f;
@@ -228,6 +252,8 @@ public class WireZiplineClientManager {
         lastExitedWire = null;
         lastWireCooldown = 0;
         laneSwitchCooldown = 0;
+        dashBoostTicks = 0;
+        dashReadyFlashTicks = 0;
         laneSwitchRollImpulse = 0.0f;
         jumpPitchImpulse = 2.5f;
         groundArcWarning = false;
@@ -290,7 +316,7 @@ public class WireZiplineClientManager {
 
         jumpPitchImpulse = -6.5f;
 
-        double horizSpeed = Math.max(Math.abs(speedAlong) * 1.45 + 0.35, 0.85);
+        double horizSpeed = Math.max(Math.abs(speedAlong) * 1.25 + 0.38, 0.85);
         double jumpPower = 0.65;
         if (mc.player.hasEffect(MobEffects.JUMP)) {
             jumpPower += 0.12 * (mc.player.getEffect(MobEffects.JUMP).getAmplifier() + 1);
@@ -365,6 +391,8 @@ public class WireZiplineClientManager {
         wireTemp = 20.0f;
         currentNormal = Vec3.ZERO;
         laneSwitchCooldown = 0;
+        dashBoostTicks = 0;
+        dashReadyFlashTicks = 0;
     }
 
     public static void tick() {
@@ -380,6 +408,14 @@ public class WireZiplineClientManager {
 
         if (remountCooldown > 0) remountCooldown--;
         if (laneSwitchCooldown > 0) laneSwitchCooldown--;
+        if (dashCooldownTicks > 0) {
+            dashCooldownTicks--;
+            if (dashCooldownTicks == 0) {
+                dashReadyFlashTicks = 10;
+            }
+        }
+        if (dashReadyFlashTicks > 0) dashReadyFlashTicks--;
+        if (dashBoostTicks > 0) dashBoostTicks--;
         if (mountSnapTicks > 0) mountSnapTicks--;
         if (shockFlashTicks > 0) shockFlashTicks--;
         if (lastWireCooldown > 0) {
@@ -517,17 +553,28 @@ public class WireZiplineClientManager {
         Vec3 perpDiff = diff.subtract(normal.scale(diffAlong));
         double speedAlong = delta.dot(normal);
 
+        float liveThresh = WireRiderUtils.getLiveVoltageThreshold();
+        float gridBonus = currentVoltage > liveThresh
+            ? (float) Mth.clamp(Math.log10(currentVoltage / liveThresh) * 0.14, 0.04, 0.30)
+            : 0.0f;
+
         double forward = player.input.forwardImpulse;
         if (Math.abs(forward) > 0.05) {
             double driveDir = (player.getLookAngle().dot(normal) >= 0) ? 1.0 : -1.0;
-            double power = (player.isSprinting() ? 0.075 : 0.052) * forward;
-            speedAlong += driveDir * power;
+            double baseDrive = player.isSprinting() ? 0.068 : 0.052;
+            speedAlong += driveDir * baseDrive * (1.0 + gridBonus) * forward;
         }
 
         boolean inWaterOrRain = player.isInWaterOrRain() || mc.level.isRainingAt(player.blockPosition());
-        speedAlong += (-normal.y * 0.038);
-        speedAlong *= inWaterOrRain ? 0.993 : 0.985;
-        float maxSpeed = WireRiderConfig.COMMON.maxRideSpeed.get().floatValue();
+        speedAlong += (-normal.y * 0.040);
+        double drag = inWaterOrRain ? 0.993 : (dashBoostTicks > 0 ? 0.993 : (currentVoltage > liveThresh ? 0.989 : 0.983));
+        speedAlong *= drag;
+
+        float baseMax = WireRiderConfig.COMMON.maxRideSpeed.get().floatValue();
+        float maxSpeed = baseMax * (currentVoltage > liveThresh ? (1.0f + gridBonus * 0.4f) : 0.85f);
+        if (dashBoostTicks > 0) {
+            maxSpeed = Math.max(maxSpeed, baseMax * (currentVoltage > liveThresh ? 1.25f : 1.0f));
+        }
         speedAlong = Mth.clamp((float) speedAlong, -maxSpeed, maxSpeed);
 
         Vec3 perpCorrection = perpDiff.scale(0.85);
@@ -538,7 +585,6 @@ public class WireZiplineClientManager {
         player.setDeltaMovement(normal.scale(speedAlong).add(perpCorrection));
         player.fallDistance = 0.0F;
 
-        // Dynamic camera roll & slope pitch
         float speedFactor = (float) Mth.clamp(Math.abs(speedAlong) / 1.4, 0.0, 1.0);
         Vec3 lookHoriz = new Vec3(player.getLookAngle().x, 0.0, player.getLookAngle().z);
         float bankRoll = 0.0f;
@@ -607,7 +653,6 @@ public class WireZiplineClientManager {
             return;
         }
 
-        // Pole / insulator arc anchor for WireArcRenderer
         double distToNode1 = target.distanceToSqr(wirePoints.get(0));
         double distToNode2 = target.distanceToSqr(wirePoints.get(wirePoints.size() - 1));
         if (distToNode1 < 4.0 || distToNode2 < 4.0) {
@@ -623,7 +668,6 @@ public class WireZiplineClientManager {
             return;
         }
 
-        // Ground / water short-circuit arc hazard
         double baseShockDist = WireRiderConfig.COMMON.groundShockDistance.get();
         double shockDist = inWaterOrRain ? baseShockDist + 0.55 : baseShockDist;
         double warnDist = shockDist + 1.45;
@@ -702,10 +746,47 @@ public class WireZiplineClientManager {
             Vec3 handsPos = getHandsPos(mc.player);
             WireGeometry.ClosestQuery q = WireGeometry.getClosestPointOnWire(wirePoints, handsPos);
             currentNormal = q.normal();
-            double forwardSpeed = Math.max(0.35, speed);
+            double forwardSpeed = Math.max(0.45, speed);
             mc.player.setDeltaMovement(currentNormal.scale(forwardSpeed));
         }
         currentSession.sendStartPacket();
+    }
+
+    public static boolean triggerDash() {
+        if (currentSession == null || dashCooldownTicks > 0 || currentNormal.lengthSqr() < 0.01) return false;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) return false;
+        if (!player.isCreative() && player.getFoodData().getFoodLevel() <= 6) return false;
+
+        double dirSign = (player.getLookAngle().dot(currentNormal) >= 0) ? 1.0 : -1.0;
+        float liveThresh = WireRiderUtils.getLiveVoltageThreshold();
+        boolean powered = currentVoltage > liveThresh;
+        double impulse = powered
+            ? Mth.clamp(0.78 + Math.log10(currentVoltage / liveThresh) * 0.22, 0.80, 1.18)
+            : 0.52;
+
+        double currentAlong = player.getDeltaMovement().dot(currentNormal);
+        double newAlong = currentAlong + dirSign * impulse;
+        float baseMax = WireRiderConfig.COMMON.maxRideSpeed.get().floatValue();
+        float maxCap = baseMax * (powered ? 1.25f : 1.0f);
+        newAlong = Mth.clamp((float) newAlong, -maxCap, maxCap);
+
+        player.setDeltaMovement(currentNormal.scale(newAlong));
+        dashCooldownTicks = DASH_COOLDOWN_MAX;
+        dashBoostTicks = powered ? 18 : 10;
+        dashReadyFlashTicks = 0;
+        jumpPitchImpulse = -2.2f;
+
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(
+            SoundEvents.WIND_CHARGE_BURST.value(), powered ? 1.45F : 1.15F, 0.35F));
+        float electricVol = WireRiderConfig.CLIENT.electricSoundVolume.get().floatValue();
+        if (powered && electricVol > 0.01f) {
+            player.playSound(SoundEvents.FLINTANDSTEEL_USE, 0.28f * electricVol, 1.65f);
+        }
+
+        currentSession.sendDashPacket();
+        return true;
     }
 
     public static boolean attemptLaneSwitch(float dir) {

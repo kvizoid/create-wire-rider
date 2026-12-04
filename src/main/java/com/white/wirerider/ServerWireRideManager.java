@@ -7,6 +7,8 @@ import com.white.wirerider.network.WireResumeRidePayload;
 import com.white.wirerider.network.WireSyncStatusPayload;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -17,9 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Server-side tracking, validation, and per-world reconnect persistence for wire-riding sessions.
- */
 public final class ServerWireRideManager {
     private static final String TAG_SAVED_RIDE = "WireRiderSavedRide";
     private static final String TAG_RESUME_GRACE = "WireRiderResumeGrace";
@@ -28,12 +27,14 @@ public final class ServerWireRideManager {
     private static final int RESUME_GRACE_TICKS = 100;
     private static final int SHOCK_COOLDOWN_TICKS = 10;
     private static final int THERMAL_BURN_COOLDOWN_TICKS = 18;
+    private static final int DASH_COOLDOWN_TICKS = 55;
 
     private static final class ActiveRide {
         CompoundTag wireData;
         long lastHeartbeatTick;
         long lastShockTick = -100;
         long lastBurnTick = -100;
+        long lastDashTick = -100;
 
         ActiveRide(CompoundTag wireData, long tick) {
             this.wireData = wireData.copy();
@@ -116,6 +117,27 @@ public final class ServerWireRideManager {
         ride.lastBurnTick = now;
         sp.setRemainingFireTicks(Math.max(sp.getRemainingFireTicks(), 40));
         sp.hurt(sp.damageSources().onFire(), 2.0F);
+    }
+
+    public static void handleDash(ServerPlayer sp, CompoundTag extraData) {
+        ActiveRide ride = ACTIVE_RIDES.get(sp.getUUID());
+        if (ride == null) return;
+        if (!sp.isCreative() && sp.getFoodData().getFoodLevel() <= 6) return;
+
+        long now = sp.level().getGameTime();
+        if (now - ride.lastDashTick < DASH_COOLDOWN_TICKS) return;
+
+        WireStatusSnapshot snapshot = CEECompat.validateAndMeasure(sp, extraData, MAX_VALIDATE_DIST_SQ);
+        if (snapshot == null) return;
+
+        ride.lastDashTick = now;
+        if (!sp.isCreative()) {
+            sp.causeFoodExhaustion(0.75F);
+        }
+
+        float pitch = snapshot.voltage() > WireRiderUtils.getLiveVoltageThreshold() ? 1.45F : 1.15F;
+        sp.serverLevel().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+            SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.35F, pitch);
     }
 
     @SubscribeEvent

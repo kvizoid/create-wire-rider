@@ -31,12 +31,10 @@ public class WrenchRideBehaviour extends WireInteractionBehaviour {
 
     @Override
     public void interactWire(NodeConnectionPoint point, Level level, Player player, ItemStack stack) {
-        // Server state is validated and synchronized via WireRideActionPayload
     }
 
     @Override
     public DisplayType getWireDisplayType(NodeConnectionPoint point, Level level, Player player, ItemStack stack) {
-        // Rendered via WireTargetHighlightRenderer in Create brass style
         return DisplayType.NONE;
     }
 

@@ -29,10 +29,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.List;
 
-/**
- * Common and server-side compatibility for Create: Electro Energetics.
- * Must not reference client-only CEE classes (e.g. WireRenderer).
- */
 public class CEECompat {
     public static final ResourceKey<Registry<WireInteractionBehaviour>> WIRE_INTERACTION_REGISTRY_KEY =
         ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("electroenergetics", "wire_interaction_behaviour"));

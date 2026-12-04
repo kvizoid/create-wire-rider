@@ -20,9 +20,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/**
- * Client-only Electro Energetics wire queries (accesses WireRenderer and WireZiplineClientManager).
- */
 public final class CEEClientWireHelper {
     private CEEClientWireHelper() {}
 

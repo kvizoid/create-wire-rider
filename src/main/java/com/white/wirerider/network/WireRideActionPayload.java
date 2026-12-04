@@ -26,6 +26,7 @@ public record WireRideActionPayload(int action, CompoundTag extraData) implement
     public static final int ACTION_STOP = 2;
     public static final int ACTION_GROUND_SHOCK = 3;
     public static final int ACTION_THERMAL_BURN = 4;
+    public static final int ACTION_DASH = 5;
 
     public static WireRideActionPayload stop() {
         return new WireRideActionPayload(ACTION_STOP, new CompoundTag());
@@ -49,6 +50,8 @@ public record WireRideActionPayload(int action, CompoundTag extraData) implement
                     ServerWireRideManager.handleGroundShock(sp, payload.extraData());
                 case ACTION_THERMAL_BURN ->
                     ServerWireRideManager.handleThermalBurn(sp, payload.extraData());
+                case ACTION_DASH ->
+                    ServerWireRideManager.handleDash(sp, payload.extraData());
             }
         });
     }

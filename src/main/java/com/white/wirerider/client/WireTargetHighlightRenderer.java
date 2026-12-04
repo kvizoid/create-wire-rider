@@ -15,10 +15,6 @@ import org.joml.Matrix4f;
 
 import java.util.List;
 
-/**
- * Renders a sleek, Create-styled brass highlight fade around the grab point and a pulsing clamp ring
- * when aiming at any ridable wire with a wrench.
- */
 public final class WireTargetHighlightRenderer {
     private static final double HIGHLIGHT_RADIUS = 2.6;
 
@@ -52,7 +48,6 @@ public final class WireTargetHighlightRenderer {
         VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
         Matrix4f mat = ps.last().pose();
 
-        // 1. Soft Create-brass glow fading gently along ~2.6 blocks on each side of the grab point
         Vec3 grabTangent = new Vec3(0, 0, 1);
         double minSegDistSq = Double.MAX_VALUE;
         for (int i = 0; i < pts.size() - 1; i++) {
@@ -83,7 +78,6 @@ public final class WireTargetHighlightRenderer {
                 235, 178, 72, alphaB);
         }
 
-        // 2. Crisp pulsing brass diamond ring perpendicular to the wire at the grab point
         Vec3 upRef = Math.abs(grabTangent.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
         Vec3 u = grabTangent.cross(upRef).normalize();
         Vec3 v = grabTangent.cross(u).normalize();

@@ -4,10 +4,6 @@ import com.simibubi.create.AllTags.AllItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Common utility helpers shared across client and server.
- * Must NEVER reference client-only classes.
- */
 public final class WireRiderUtils {
     private WireRiderUtils() {}
 

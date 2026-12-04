@@ -1,5 +1,7 @@
 package com.white.wirerider.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -7,6 +9,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -15,6 +18,20 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = "create_wire_rider", value = Dist.CLIENT)
 public class WireRiderClientEvents {
+    public static final KeyMapping DASH_KEY = new KeyMapping(
+        "key.create_wire_rider.dash",
+        InputConstants.Type.KEYSYM,
+        GLFW.GLFW_KEY_R,
+        "key.categories.create_wire_rider"
+    );
+
+    @EventBusSubscriber(modid = "create_wire_rider", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class ModBusEvents {
+        @SubscribeEvent
+        public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+            event.register(DASH_KEY);
+        }
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -75,6 +92,8 @@ public class WireRiderClientEvents {
             WireZiplineClientManager.attemptLaneSwitch(-1.0f);
         } else if (event.getKey() == mc.options.keyRight.getKey().getValue()) {
             WireZiplineClientManager.attemptLaneSwitch(1.0f);
+        } else if (DASH_KEY.matches(event.getKey(), event.getScanCode())) {
+            WireZiplineClientManager.triggerDash();
         }
     }
 }

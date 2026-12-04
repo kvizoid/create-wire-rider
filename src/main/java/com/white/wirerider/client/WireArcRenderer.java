@@ -14,10 +14,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Renders sleek, crisp 3D electric lightning arcs using midpoint-displaced 3D prisms
- * via {@link RenderType#lightning()}.
- */
 public final class WireArcRenderer {
     private WireArcRenderer() {}
 
@@ -30,6 +26,7 @@ public final class WireArcRenderer {
 
         boolean riding = WireZiplineClientManager.isRiding();
         boolean energized = WireZiplineClientManager.isEnergized();
+        boolean dashArc = riding && WireZiplineClientManager.isDashing() && WireZiplineClientManager.hasLinePower();
         Vec3 groundEnd = WireZiplineClientManager.getGroundArcEnd();
         float groundFade = WireZiplineClientManager.getGroundArcFade();
         boolean groundWater = WireZiplineClientManager.isGroundArcWater();
@@ -39,7 +36,7 @@ public final class WireArcRenderer {
 
         boolean drawGround = groundEnd != null && groundFade > 0.02f;
         boolean drawPole = riding && energized && polePos != null;
-        boolean drawContact = riding && energized && (!firstPerson || snapBoost > 0.05f);
+        boolean drawContact = riding && (!firstPerson && (energized || dashArc) || snapBoost > 0.05f);
 
         if (!drawGround && !drawPole && !drawContact) return;
 
@@ -48,7 +45,6 @@ public final class WireArcRenderer {
         Vec3 playerPos = mc.player.getPosition(partialTick);
         Vec3 anchorPos = riding ? WireZiplineClientManager.getInterpolatedWireAnchor(partialTick) : playerPos.add(0.0, 1.35, 0.0);
 
-        // ~28 Hz crisp arc snap cadence (36 ms per shape) so lightning looks fluid at high FPS
         long nowNanos = System.nanoTime();
         long phase = nowNanos / 36_000_000L;
         float subPhase = (nowNanos % 36_000_000L) / 36_000_000.0f;
@@ -62,7 +58,6 @@ public final class WireArcRenderer {
         VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
         Matrix4f mat = ps.last().pose();
 
-        // 1. Ground / water discharge lightning (1 main bolt + 1 thinner secondary over water)
         if (drawGround) {
             int boltCount = groundWater ? 2 : 1;
             for (int b = 0; b < boltCount; b++) {
@@ -94,7 +89,6 @@ public final class WireArcRenderer {
             }
         }
 
-        // 2. Pole / insulator arc (only when genuinely close to the pole node)
         if (drawPole && anchorPos.distanceToSqr(polePos) < 2.25) {
             long seed = phase * 53L + 701L;
             double len = anchorPos.distanceTo(polePos);
@@ -109,7 +103,6 @@ public final class WireArcRenderer {
             );
         }
 
-        // 3. 3rd-person wrench/wire contact arc (compact, tight around the jaws)
         if (drawContact) {
             Vec3 normal = WireZiplineClientManager.getCurrentNormal();
             int wisps = snapBoost > 0.05f ? 2 : 1;

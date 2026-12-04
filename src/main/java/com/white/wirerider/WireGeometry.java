@@ -5,11 +5,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/**
- * Pure geometric calculations for catenary wire polylines, shared between compat modules and server validation.
- */
 public final class WireGeometry {
-    public static final double MAX_NODE_JOIN_DIST_SQ = 6.25; // 2.5 blocks
+    public static final double MAX_NODE_JOIN_DIST_SQ = 6.25;
 
     private WireGeometry() {}
 

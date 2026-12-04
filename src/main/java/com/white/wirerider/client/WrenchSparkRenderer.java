@@ -20,9 +20,6 @@ import org.joml.Matrix4f;
 
 import java.util.Random;
 
-/**
- * Renders crisp, viewmodel-locked electric sparks right between the jaws of the held wrench in 1st person.
- */
 public final class WrenchSparkRenderer {
     private static final Random RANDOM = new Random();
 
@@ -43,7 +40,6 @@ public final class WrenchSparkRenderer {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return;
 
-        // Only spark on the active riding wrench hand (main hand takes priority, matching WireRiderUtils)
         if (event.getHand() == InteractionHand.OFF_HAND && WireRiderUtils.isWrench(player.getMainHandItem())) {
             return;
         }
@@ -57,7 +53,6 @@ public final class WrenchSparkRenderer {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
 
-        // Reproduce ItemInHandRenderer.renderArmWithItem transforms into item space
         float equip = event.getEquipProgress();
         float swing = event.getSwingProgress();
         float sqrtSwing = Mth.sqrt(swing);
@@ -86,8 +81,6 @@ public final class WrenchSparkRenderer {
         BakedModel model = mc.getItemRenderer().getModel(stack, mc.level, player, player.getId());
         model.getTransforms().getTransform(ctx).apply(leftHand, ps);
 
-        // Model space is centered at (0,0,0) with extent [-0.5 .. +0.5].
-        // Create wrench jaws sit at: upper jaw y≈+0.40, lower jaw y≈+0.28, x≈+0.12..+0.19, z≈0.
         long seed = (System.nanoTime() / 38_000_000L) * 31L + (leftHand ? 17L : 7L);
         RANDOM.setSeed(seed);
 
@@ -123,7 +116,6 @@ public final class WrenchSparkRenderer {
             }
         }
 
-        // Tiny glowing spark flecks flying off the jaws
         int flecks = energized ? (3 + Math.round(speedRatio * 3.0f)) : 2;
         for (int i = 0; i < flecks; i++) {
             float fx = 0.14f + (RANDOM.nextFloat() - 0.5f) * 0.18f;

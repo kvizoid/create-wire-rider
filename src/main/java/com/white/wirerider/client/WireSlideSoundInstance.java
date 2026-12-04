@@ -9,9 +9,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 
-/**
- * Soft, continuous zipline sliding sound loop scaled gently by speed and client config.
- */
 public class WireSlideSoundInstance extends AbstractTickableSoundInstance {
     private float smoothSpeed = 0.0f;
 
@@ -62,7 +59,6 @@ public class WireSlideSoundInstance extends AbstractTickableSoundInstance {
         }
 
         float speedRatio = Mth.clamp(this.smoothSpeed / 1.8f, 0.0f, 1.0f);
-        // Kept deliberately soft (max 0.20 at config=1.0, ~0.07 at default 0.35) so it never fatigues ears.
         this.volume = (float) ((0.03f + speedRatio * 0.17f) * cfgVol);
         this.pitch = 0.82f + speedRatio * 0.34f;
     }

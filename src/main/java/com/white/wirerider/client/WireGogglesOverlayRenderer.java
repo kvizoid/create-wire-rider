@@ -32,11 +32,7 @@ import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
-/**
- * Create Engineer's Goggles telemetry overlay tethered directly to the looked-at wire in 3D space.
- */
 public final class WireGogglesOverlayRenderer {
     private static CEEClientWireHelper.LookedAtWire lookedAtWire = null;
     private static InWorldNodeConnection statusConn = null;
@@ -195,7 +191,6 @@ public final class WireGogglesOverlayRenderer {
         int boxW = maxTextWidth + 24;
         int boxH = lines.size() * 10 + 12;
 
-        // Place tooltip neatly right-above (or left if near right edge) of the wire point
         boolean placeLeft = (projectedX + 22 + boxW > screenW - 8);
         float targetX = placeLeft ? (projectedX - boxW - 14.0f) : (projectedX + 20.0f);
         float targetY = projectedY - boxH * 0.5f;
@@ -243,7 +238,6 @@ public final class WireGogglesOverlayRenderer {
         int anchorX = Math.round(Mth.clamp(projectedX, 4.0f, screenW - 4.0f));
         int anchorY = Math.round(Mth.clamp(projectedY, 4.0f, screenH - 4.0f));
 
-        // Tether point + subtle brass connector line from wire to tooltip box
         int tetherCol = statusEnergized ? 0xFFE5AA42 : 0xFF9C8E7A;
         int tetherAlpha = Math.round(fade * 210.0f);
         int lineCol = (tetherAlpha << 24) | (tetherCol & 0x00FFFFFF);
@@ -252,7 +246,6 @@ public final class WireGogglesOverlayRenderer {
         int boxEdgeY = drawY + boxH / 2 - 4;
         drawTether(guiGraphics, anchorX, anchorY, boxEdgeX, boxEdgeY, lineCol);
 
-        // Anchor dot on the wire
         guiGraphics.fill(anchorX - 2, anchorY - 2, anchorX + 2, anchorY + 2, (tetherAlpha << 24) | 0x181310);
         guiGraphics.fill(anchorX - 1, anchorY - 1, anchorX + 1, anchorY + 1, lineCol);
 
@@ -271,7 +264,6 @@ public final class WireGogglesOverlayRenderer {
             mc.font
         );
 
-        // Render Create Goggles icon in front of the tooltip box (drawHoveringText draws at z=400)
         guiGraphics.pose().translate(0.0f, 0.0f, 500.0f);
         guiGraphics.renderFakeItem(getGogglesIcon(), drawX - 18, drawY - 6);
         guiGraphics.pose().popPose();
@@ -293,33 +285,23 @@ public final class WireGogglesOverlayRenderer {
             Component.translatable("goggles.create_wire_rider.header").withStyle(ChatFormatting.WHITE)
         ));
 
-        String voltageStr = (statusVoltage >= 1000.0f)
-            ? String.format(Locale.ROOT, "%.2f kV", statusVoltage / 1000.0f)
-            : String.format(Locale.ROOT, "%.0f V", statusVoltage);
-        ChatFormatting voltColor = (statusVoltage > WireRiderUtils.getLiveVoltageThreshold())
-            ? (statusEnergized ? ChatFormatting.GOLD : ChatFormatting.AQUA)
-            : ChatFormatting.GRAY;
-
+        float liveThreshold = WireRiderUtils.getLiveVoltageThreshold();
+        Component voltTier;
+        if (statusVoltage <= liveThreshold) {
+            voltTier = Component.translatable("goggles.create_wire_rider.voltage.none").withStyle(ChatFormatting.GRAY);
+        } else if (statusVoltage >= 1500.0f) {
+            ChatFormatting col = statusEnergized ? ChatFormatting.RED : ChatFormatting.GOLD;
+            voltTier = Component.translatable("goggles.create_wire_rider.voltage.high").withStyle(col);
+        } else {
+            ChatFormatting col = statusEnergized ? ChatFormatting.YELLOW : ChatFormatting.AQUA;
+            voltTier = Component.translatable("goggles.create_wire_rider.voltage.low").withStyle(col);
+        }
         lines.add(Component.literal("    ")
             .append(Component.translatable("goggles.create_wire_rider.voltage").withStyle(ChatFormatting.GRAY))
             .append(Component.literal(" "))
-            .append(Component.literal(voltageStr).withStyle(voltColor)));
+            .append(voltTier));
 
-        String currentStr = String.format(Locale.ROOT, "%.1f A", statusCurrent);
-        ChatFormatting ampColor = statusCurrent > 0.1f ? ChatFormatting.AQUA : ChatFormatting.GRAY;
-        lines.add(Component.literal("    ")
-            .append(Component.translatable("goggles.create_wire_rider.current").withStyle(ChatFormatting.GRAY))
-            .append(Component.literal(" "))
-            .append(Component.literal(currentStr).withStyle(ampColor)));
-
-        String tempStr = String.format(Locale.ROOT, "%d°C", Math.round(statusTemp));
-        ChatFormatting tempColor = statusTemp >= WireRiderUtils.getWireBurnTemp()
-            ? ChatFormatting.RED
-            : (statusTemp >= 45.0f ? ChatFormatting.GOLD : ChatFormatting.GREEN);
-        lines.add(Component.literal("    ")
-            .append(Component.translatable("goggles.create_wire_rider.temperature").withStyle(ChatFormatting.GRAY))
-            .append(Component.literal(" "))
-            .append(Component.literal(tempStr).withStyle(tempColor)));
+        float burnTemp = WireRiderUtils.getWireBurnTemp();
 
         Component insState;
         if (statusOvervolted) {
@@ -334,6 +316,17 @@ public final class WireGogglesOverlayRenderer {
             .append(Component.translatable("goggles.create_wire_rider.insulation").withStyle(ChatFormatting.GRAY))
             .append(Component.literal(" "))
             .append(insState));
+
+        Component safetyVerdict;
+        if (statusTemp >= burnTemp) {
+            safetyVerdict = Component.translatable("goggles.create_wire_rider.verdict.burn").withStyle(ChatFormatting.RED);
+        } else if (statusEnergized) {
+            ChatFormatting col = statusVoltage >= 1500.0f ? ChatFormatting.RED : ChatFormatting.GOLD;
+            safetyVerdict = Component.translatable("goggles.create_wire_rider.verdict.shock").withStyle(col);
+        } else {
+            safetyVerdict = Component.translatable("goggles.create_wire_rider.verdict.safe").withStyle(ChatFormatting.GREEN);
+        }
+        lines.add(Component.literal("    ").append(safetyVerdict));
 
         return lines;
     }

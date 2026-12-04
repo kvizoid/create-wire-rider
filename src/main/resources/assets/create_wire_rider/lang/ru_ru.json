@@ -1,13 +1,19 @@
 {
-  "hud.create_wire_rider.live_wire": "ПОД НАПРЯЖЕНИЕМ (%s)",
-  "hud.create_wire_rider.ground_arc": "ОПАСНОСТЬ ЗАЗЕМЛЕНИЯ!",
-  "hud.create_wire_rider.overheat": "ПЕРЕГРЕВ ПРОВОДА (%s°C)",
-  "goggles.create_wire_rider.header": "Параметры провода:",
+  "key.categories.create_wire_rider": "Create: Wire Rider",
+  "key.create_wire_rider.dash": "Рывок по проводу",
+  "hud.create_wire_rider.live_wire": "Под напряжением (%s)",
+  "hud.create_wire_rider.ground_arc": "Заземление!",
+  "hud.create_wire_rider.overheat": "Перегрев (%s°C)",
+  "goggles.create_wire_rider.header": "Провод:",
   "goggles.create_wire_rider.voltage": "Напряжение:",
-  "goggles.create_wire_rider.current": "Ток:",
-  "goggles.create_wire_rider.temperature": "Температура:",
+  "goggles.create_wire_rider.voltage.none": "Обесточен",
+  "goggles.create_wire_rider.voltage.low": "Низкое",
+  "goggles.create_wire_rider.voltage.high": "Высокое",
   "goggles.create_wire_rider.insulation": "Изоляция:",
-  "goggles.create_wire_rider.insulation.safe": "Изолирован",
-  "goggles.create_wire_rider.insulation.overvolted": "Пробита!",
-  "goggles.create_wire_rider.insulation.bare": "Голый"
+  "goggles.create_wire_rider.insulation.safe": "Целая",
+  "goggles.create_wire_rider.insulation.overvolted": "Пробита",
+  "goggles.create_wire_rider.insulation.bare": "Нет",
+  "goggles.create_wire_rider.verdict.safe": "Безопасно",
+  "goggles.create_wire_rider.verdict.shock": "Под напряжением",
+  "goggles.create_wire_rider.verdict.burn": "Перегрев"
 }

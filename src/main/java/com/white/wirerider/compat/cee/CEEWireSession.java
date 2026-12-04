@@ -59,4 +59,8 @@ public class CEEWireSession {
     public void sendThermalBurnPacket() {
         PacketDistributor.sendToServer(CEECompat.createActionPayload(WireRideActionPayload.ACTION_THERMAL_BURN, connection));
     }
+
+    public void sendDashPacket() {
+        PacketDistributor.sendToServer(CEECompat.createActionPayload(WireRideActionPayload.ACTION_DASH, connection));
+    }
 }
